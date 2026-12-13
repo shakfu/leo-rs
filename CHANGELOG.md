@@ -2,6 +2,13 @@
 
 Earlier changes are recorded in the git history and in `docs/dev/tui-design.md`.
 
+## [0.10.1]
+
+### Fixed
+
+- **`Cargo.lock` pinned 7 yanked crates**: `serde`, `serde_core` and `serde_derive` 1.0.229, `pin-project-lite` 0.2.17, `async-executor` 1.14.0, `clipboard-win` 5.4.1 and `owned_ttf_parser` 0.25.1. `cargo install --locked` of 0.10.0 builds them. All dependencies are updated to their latest compatible versions.
+- **The published `leotui` dropped its README test.** The test read the workspace README two directories up, so the package excluded it. It now reads the README copy that the package holds beside its manifest.
+
 ## [0.10.0]
 
 `leo-agent` is a new published crate: `:ask` and `@agent` nodes. `leo-plugins` registers it only with its `agent` feature, which is off by default, so the released binaries do not include it.

@@ -13,11 +13,14 @@
 use std::path::Path;
 use std::process::Command;
 
-/// The cheatsheet, between its markers.
+/// The cheatsheet, between its markers. The published package holds a copy
+/// of the workspace README beside its manifest; the repository does not.
 fn cheatsheet() -> String {
-    let path = Path::new(env!("CARGO_MANIFEST_DIR"))
-        .join("../..")
-        .join("README.md");
+    let dir = Path::new(env!("CARGO_MANIFEST_DIR"));
+    let path = [dir.join("README.md"), dir.join("../../README.md")]
+        .into_iter()
+        .find(|p| p.exists())
+        .unwrap_or_else(|| dir.join("../../README.md"));
     let text = std::fs::read_to_string(&path).unwrap_or_else(|e| panic!("{}: {e}", path.display()));
     let begin = text
         .find("<!-- keys:begin -->")
