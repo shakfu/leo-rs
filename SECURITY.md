@@ -36,7 +36,7 @@ Reading is not meant to be dangerous. These are parsers of untrusted input, and 
 
 A read refuses nodes nested deeper than 1000 levels (`outline::MAX_DEPTH`).
 
-`fuzz/` holds `cargo-fuzz` targets for the `.leo` reader, the sentinel reader, the pickle reader, the markdown reader, the notebook reader, the line importers, a renamed markdown heading, and outline edits with undo. Nothing in a `.leo` file is executed: leo-rs has no scripting, so `@button` and `@command` nodes are text.
+`fuzz/` holds `cargo-fuzz` targets for the `.leo` reader, the sentinel reader, the pickle reader, the markdown reader, the notebook reader, the line importers, a renamed markdown heading, and outline edits with undo. Nothing in a `.leo` file is executed: `@button` and `@command` nodes are text. `:!cmd` runs a shell command the user types. The `leo-scripting` plugin, off by default, runs Rhai scripts from the binary and the config directory only, never from an outline. A script has no file or process functions, cannot save, and is stopped after 10,000,000 operations.
 
 ## Reporting
 

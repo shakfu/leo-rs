@@ -9,6 +9,7 @@ members = [
     "crates/leo-entangled",
     "crates/leo-wiki",
     "crates/leo-agent",
+    "crates/leo-scripting",
     "crates/leo-plugins",
     "crates/leotui",
     "crates/leogui",
@@ -25,6 +26,7 @@ default-members = [
     "crates/leo-plugins",
     "crates/leo-wiki",
     "crates/leo-agent",
+    "crates/leo-scripting",
     "crates/leotui",
     "crates/leogui",
 ]
@@ -49,6 +51,7 @@ leo-entangled = { path = "crates/leo-entangled", version = "0.10.0" }
 leo-plugins = { path = "crates/leo-plugins", version = "0.10.0" }
 leo-wiki = { path = "crates/leo-wiki", version = "0.10.0" }
 leo-agent = { path = "crates/leo-agent", version = "0.10.0" }
+leo-scripting = { path = "crates/leo-scripting", version = "0.10.0" }
 
 [profile.release]
 lto = true

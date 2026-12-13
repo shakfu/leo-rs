@@ -79,8 +79,8 @@ pub fn parse(line: &str) -> Option<Result<Substitute, String>> {
     Some(Ok(sub))
 }
 
-/// `%`, `N`, `N,M`, with `.` and `$` for N or M.
-fn parse_range(s: &str) -> (Option<(Addr, Addr)>, &str) {
+/// `%`, `N`, `N,M`, with `.` and `$` for N or M, and the rest of the line.
+pub(crate) fn parse_range(s: &str) -> (Option<(Addr, Addr)>, &str) {
     if let Some(rest) = s.strip_prefix('%') {
         return (Some((Addr::Line(1), Addr::Last)), rest);
     }
@@ -153,14 +153,7 @@ pub fn apply_with(
     lines: &mut Vec<String>,
     cursor: usize,
 ) -> Result<Outcome, String> {
-    let (a, b) = match sub.range {
-        None => (cursor, cursor),
-        Some((x, y)) => (
-            resolve(x, cursor, lines.len())?,
-            resolve(y, cursor, lines.len())?,
-        ),
-    };
-    let (first, last) = (a.min(b), a.max(b));
+    let (first, last) = resolve_range(sub.range, cursor, lines.len())?;
     let template = parse_template(&sub.replacement);
     let (mut count, mut changed, mut last_line) = (0, 0, first);
     let mut out: Vec<String> = Vec::with_capacity(lines.len());
@@ -221,12 +214,26 @@ pub fn compile(sub: &Substitute, last_search: Option<&str>) -> Result<Regex, Str
         })
 }
 
+/// The first and last line of `range`, counting from 0. None is the cursor's
+/// line.
+pub(crate) fn resolve_range(
+    range: Option<(Addr, Addr)>,
+    cursor: usize,
+    len: usize,
+) -> Result<(usize, usize), String> {
+    let Some((x, y)) = range else {
+        return Ok((cursor, cursor));
+    };
+    let (a, b) = (resolve(x, cursor, len)?, resolve(y, cursor, len)?);
+    Ok((a.min(b), a.max(b)))
+}
+
 fn resolve(addr: Addr, cursor: usize, len: usize) -> Result<usize, String> {
     match addr {
         Addr::Current => Ok(cursor),
         Addr::Last => Ok(len.saturating_sub(1)),
         Addr::Line(n) if (1..=len).contains(&n) => Ok(n - 1),
-        Addr::Line(n) => Err(format!("substitute: no line {n}; the body has {len}")),
+        Addr::Line(n) => Err(format!("no line {n}; the body has {len}")),
     }
 }
 

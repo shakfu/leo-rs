@@ -9,67 +9,123 @@ Earlier changes are recorded in the git history and in `docs/dev/tui-design.md`.
 ### Added
 
 - **`:ask PROMPT` sends a prompt to an agent and inserts the reply below the body cursor's line**, as vim's `:r !cmd`. It runs `claude -p` unless `~/.config/leo-rs/agents.toml` names another agent; `scope=`, `agent=`, `provider=` and `model=` pick the outline text sent and what runs. A `scope=N` past the top of the outline refuses; reading it as the whole outline would send more than was named. From VISUAL, the selected lines go with the prompt, and `reply=replace` puts the reply in their place; `lines=all` does the same for the whole body. The outline names agents, providers and models, never commands or keys. It is the `leo-agent` plugin, which `leo-plugins` registers only with its `agent` feature. Usage is in `docs/plugins.md`; the design in `docs/dev/agents.md`.
+
+- **`:script NAME [ARGS]` runs a Rhai script against the outline, as one undo step.** It is the new `leo-scripting` plugin, which `leo-plugins` registers only with its `scripting` feature. Four scripts are bundled; `~/.config/leo-rs/scripts/NAME.rhai` adds one or overrides a bundled one. A script's functions call the MCP tools, so it has an MCP client's semantics and gnx handles. A failed run is undone. Scripts get no file, process or module access, and stop after 10,000,000 operations. Rhai was chosen over an external program over MCP for bundled scripts, which then need only the binary; and over WebAssembly, whose scripts are compiled and cannot be edited and rerun. Usage is in `docs/plugins.md`.
+
+- **`:!command` runs a shell command, and `:[range]!command` filters body lines through one**, as in vim. `%` is the node's external file. The command runs beside the editor and `Ctrl-c` stops its process group; vim's blocking run was rejected, since a front end in raw mode gets no Ctrl-c signal and a hung command could only be ended by killing the editor. A filter replaces its lines only if the command succeeds and the body is unchanged since it started; vim replaces them with the error text. Only a typed `:` line starts a command, never an outline or an MCP client. Usage is in the README. Untested on Windows, where it runs `cmd /C`.
+
 - **`@agent PROMPT` nodes, run by `:agent-run`.** The reply goes after the body (`reply=append`, the default), in its place (`replace`), or into a new child (`child`), under a separator line naming the UTC time, agent, provider and model. The first run in an outline, and any run that sends outline text, asks first, since a shared outline's prompt could send the outline to one of your accounts. Plugins open that y/n prompt through `App::confirm`. The prompt can also be in the body, so the headline stays a title: a block from an `@agent` line to `@agent-end`, or an `@agent prompt=headline` line. `Enter` on a body's `@agent` line runs it, and in leogui so does a double-click on the node, which a plugin can now claim through `AppPlugin::activate`.
+
 - **An agent may edit the outline during its run** if its `agents.toml` command names `{mcp}`, as in `claude -p --mcp-config {mcp} --allowedTools mcp__leo`. Each run gets its own MCP server on 127.0.0.1, with a new token in a 0600 file that `{mcp}` names; the settings' server was not used, as its token outlives the run and its access applies to every client. The agent gets 9 of the 11 outline tools: not `select_node`, which would move the user's selection mid-run, and not `save`. The tools reach only the subtree `scope` names (`Access::within`), and a clone with a copy outside it is read-only. A run's edits and its reply are one undo step (`Document::join_undo`), split where the user edits or undoes during the run. An `@agent` run of such an agent always asks first, naming how many nodes it may edit.
+
 - **`confirm-reply` in `agents.toml` asks y/n before a reply goes in**: `never` (the default), `replace` for a reply that replaces text, or `always`; `NAME.confirm-reply` sets it for one agent. On n, the reply goes to the unnamed register. It is not an outline parameter, so a shared outline cannot turn it off.
+
 - **More `agents.toml` keys.** `NAME.timeout` sets one agent's timeout, as an agent that edits the outline runs longer. `NAME.reply` sets an `@agent` node's default `reply=`. `NAME.preamble` sends a line before every prompt. `stamp = local` writes separators in local time with the offset; it runs `date`, since the standard library has no time zones and the workspace has no `unsafe` for `localtime_r`. Where `date` fails, as on Windows, it stays UTC.
+
 - **Text yanked or deleted in the body also goes to the system clipboard**, as vim's `clipboard=unnamedplus`, so it can be pasted into other applications. leotui sends it as an OSC 52 escape, which works over SSH; the terminal must allow it, and tmux needs `set-clipboard on`. leogui uses egui's clipboard.
+
 - **Cmd-W closes the selected node's tab in leogui**, and selects its neighbour, as in VS Code. It is macOS only: Ctrl-w elsewhere is vim's window prefix (`Ctrl-w <`).
+
 - **`@jupytext` is read and written.** A notebook reads as `@clean` over the `py:percent` text jupytext makes of it, laid out as Leo lays it out: a `<< prefix >>` node for the header, then one node per cell. The conversion is a Rust port of jupytext 1.19.6, so no Python runs. A write merges the text into the notebook on disk by jupytext's `combine_inputs_with_outputs` rules, so each cell keeps its outputs, execution count, id and hidden metadata; Leo's write rebuilds the notebook and drops them. An unchanged notebook keeps its bytes. A notebook whose text would not read back to the same cells is refused, as are formats other than py:percent. A port was chosen over calling the jupytext CLI: leolib needs no Python, and the read can refuse what a round trip would lose. Differences from Leo are in `docs/dev/porting-notes.md`.
+
 - **`:lsp-restart` stops every language server.** Each starts again when a node in its language is next visited, a failed one too. The log is kept, so `:lsp-status` still shows why a server stopped.
+
 - **Fuzz targets `line_import`, `markdown_rename` and `undo`.** They cover the `@auto` line importers, a renamed `@qmd`/`@rmd` heading re-reading unchanged, and random outline edits with undo and redo checking parent links. A `jupytext` target converts notebooks both ways. `Outline::links_agree` is public but hidden, for the fuzz crate.
+
 - **`leotui-all` and `leogui-all` run every plugin, `@entangled` included, to test plugins before they are published.** They are in the unpublished `leo-all` crate; `make run PLUGINS=all` and `make gui PLUGINS=all` run them, and `make install` installs release builds as `leotui` and `leogui` in `~/.local/bin`. An `entangled` feature in `leo-plugins` was rejected: `cargo package` refuses even an optional dependency missing from crates.io. leotui is now a library with a two-line binary, so `leo-all` can call `leotui::launch` with its own plugins; leogui adds `run_with`, and `leo-plugins` `register_with`.
+
 - **CI checks each declared `rust-version`**: 1.89 for leolib, 1.90 for the workspace, 1.95 for leogui.
 
 ### Changed
 
 - **`x` and `X` put what they delete in the register**, as vim does, so `xp` swaps two characters and `p` can put back a mistaken delete. They discarded it before.
+
 - **Long bodies recolour incrementally.** The colouring thread keeps each body's parse trees and re-queries only the changed lines. In a 190-key typing replay its CPU fell 10-62% and time with wrong colours on screen fell by 0.4-1.2 s of about 20 s (`crates/leoapp/benches/typing.rs`), with `SETTLE` cut from 300 ms to 100 ms; 50 ms cost 5-10 times the baseline CPU. A tree holding a syntax error, or an incremental parse past 5 ms, is parsed again from scratch: an incremental tree can differ from a fresh one and keep wrong colours. Each kept 5,000-line body holds about 6 MB of tree. `tree-sitter-highlight` is gone: it accepts no old tree or byte range. A local query engine was chosen over Helix's `tree-house`, whose bindings do not expose `changed_ranges`, so a clean edit's job took about 9.7 ms against 1.5 ms. Measurements are in `docs/dev/incremental-colouring.md`, section 8.
+
 - **`:export-wiki` writes a marker comment as the first line of `NAME.md`, and replaces only a file that starts with it.** It overwrote any file of that name. A marker in the file was chosen over a list kept in the outline: it also recognises an export made from another copy of the outline. A `NAME.md` exported by 0.9.0 has no marker; delete it once to export again.
+
 - **A recovery copy no longer overwrites an older one.** The older copy moves to `NAME.recovered.N.leo`, N one past the highest, and the open notice counts the older copies. The newest keeps the fixed name, so the copy to open is always `NAME.recovered.leo`; a pid or timestamp in every name would leave the user to find the newest. Older copies are never deleted for you: nothing tells the editor whether one was read.
+
 - **leogui's settings dialog keeps backslashes and refuses a double quote or a line break.** `C:\tools\clangd.exe` saved as `C:toolsclangd.exe`. The settings file has no escapes, so a quote or line break cannot be stored.
+
 - **leogui's rendered view rebuilds only when the node, its text or the outline changes.** It rebuilt every frame and re-read `include=` and image files each time. It now re-reads them on a rebuild, or when the window regains focus.
+
 - **GitHub Actions are pinned by commit SHA.**
 
 ### Fixed
 
 - **`@entangled` `include=` could read any file on disk into the markdown.** A cloned repository with `include=../../.aws/credentials` put the secret into the file on the next save. An absolute path, a `..` component, or a symlink leading out of the markdown file's directory is now refused; the fence keeps its text and the read warns. The check resolves symlinks, because a lexical check passes a symlink inside the directory that points out.
+
 - **The MCP server could be held by 16 connections trickling bytes.** The 300 s timeout applied per read. A request's line and headers must now arrive within 10 s; a connection that has shown the token may still idle 300 s between requests.
+
 - **Changing `mcp-token` without the port kept the old token valid until restart.** The token is now replaced in place. A restart on the same port was rejected: the old listener frees the port only after its next accept, so the rebind can fail.
+
 - **MCP HTTP conformance.**
   - A POST without `Content-Length` gets 411, a malformed one 400, any `Transfer-Encoding` 501, and the connection closes (RFC 9112 6.1, 6.3). A missing length read as 0.
+
   - The `Bearer` scheme is matched case-insensitively (RFC 9110 11.1).
+
   - A JSON-RPC batch was answered `202` and dropped. A 2025-03-26 client now gets its replies; one sending `MCP-Protocol-Version: 2025-06-18` gets 400 and -32600, since that revision removed batches.
+
   - A POSTed JSON-RPC response gets `202`, as 2025-03-26 asks; it got a "no such method" error.
+
   - A reply after which the server closes the connection says `Connection: close` (RFC 9112 9.6).
+
   - A tool call the app has not taken within 30 s is withdrawn, and the client is told it did not run. The reply said "did not answer" while the call stayed queued and could still run. A call the app has taken is waited for.
+
 - **A language server's edit could land at shifted rows.** `:lsp-rename g` then `dd` within the 150 ms debounce passed the version check; `workspace/applyEdit` had no check. An edit is now refused if the outline changed since the last sync, or if it names a document version older than the one sent. Syncing before each poll was rejected: it removes the debounce and does not cover `applyEdit`. leolsp now asks servers for versioned edits (`workspaceEdit.documentChanges`); an unversioned `applyEdit` that crosses a `didChange` is still not caught.
+
 - **A language server's `Content-Length` was allocated unbounded**, so an absurd value aborted the editor. It is capped at 16 MiB, as leomcp's is.
+
 - **Semantic tokens past `u32`, or more than 32 modifiers, panicked in debug builds** and set wrong modifiers in release.
+
 - **A dead language server's documents, diagnostics and pending requests were kept.** Its stale diagnostics stayed in the body, and an `applyEdit` in its last messages panicked.
+
 - **`didClose` was never sent.** A deleted node's document, or one whose `@language` changed, is now closed, and the new language's server gets `didOpen` rather than `didChange` for a URI it never opened.
+
 - **Diagnostics and renames failed silently when a server spelled a Windows drive letter in another case, or named files under a symlinked root's real path.** Untested on Windows.
+
 - **`:bufdo` and replace-all changed read-only nodes**, such as `@entangled` `include=` fences. Both skip them and say how many.
+
 - **A body edit added or removed the trailing newline.** `"\n"` became `""`, and a body without one gained one, so the `@file` was marked changed for nothing.
+
 - **A counted put was quadratic and unbounded.** `yG` on 5,000 lines then `99999p` made about 5e8 shifting inserts. The repeated text is now inserted once, and a put past 2^22 lines or 256 MiB is refused. A counted `p` of several lines now repeats them in order (`a b a b`, not `a a b b`), as vim does. A counted insert (`3ifoo<Esc>`, and `.` after it) is built the same way and has the same limit.
+
 - **A theme hex colour with a non-ASCII character panicked at every launch.** A colour must now be six hex digits, which also refuses `#+f+f+f`.
+
 - **A newline in a headline split its `@file` sentinel**, and the text after it read back as body. A `.leo` file's `<vh>` can carry one. The writer drops it, as Leo's `setHeadString` does, rather than refusing a save over a character the user may not see.
+
 - **A replaced file's temporary copy was readable under the umask** until its mode was copied, and every rewrite gave the file the writer's primary group and dropped its extended attributes and ACLs. On unix it is now created 0600 and takes the original's owner, group and extended attributes where allowed. On Linux the attributes include POSIX ACLs; macOS ACLs are still lost. leolib depends on `xattr` on unix for this.
+
 - **Undoing or redoing a mark left the outline looking unchanged**, though marks are saved in the `.leo` file.
+
 - **`Kinds::with` accepted directives no headline can name**, such as `@my.kind`, `@\u{e9}nt` or a bare `@`. It now accepts `@` and then letters, digits, `_` and `-`, the word `find_at_file_name` reads.
+
 - **A renamed markdown heading could change the tree on the next read.** Each case is now written in a form that reads back unchanged:
   - An underlined heading whose new text opens a comment (`<!-- draft`) or is itself an underline (`---`) is written with `#`.
+
   - So is an underlined heading under an unclosed `---` at the top of the file, whose underline would close front matter.
-  - A heading ending in ` #` gets a closing `#` (`# Issue # #`). Escaping it as `\#` would re-read with the backslash.
+
+  - A heading ending in `#` gets a closing `#` (`# Issue # #`). Escaping it as `\#` would re-read with the backslash.
+
   - A headline with a carriage return is refused on write. The reader refuses a file with a CR alone.
+
 - **Renaming a wiki page left links through it unchanged.** `[[Guide/Setup]]` is now rewritten when Guide is renamed, in every wiki.
+
 - **Renaming a wiki page to another page's headline made links ambiguous without a warning.** The status line and the MCP `set_headline` reply (`note`) now list them. The rename still applies: `[[Parent/Page]]` tells two such pages apart.
+
 - **A fence line followed by U+00A0 closed a code fence.** CommonMark 0.31.2 4.5 allows only spaces and tabs there. The info string is trimmed the same way, in leo-markdown and in leo-wiki's link scan.
+
 - **leo-wiki read a backtick run whose info string holds a backtick as a fence**, so links and headings after it were taken for code. CommonMark 4.5 makes that line text.
+
 - **Markdown heading text lost a U+00A0 at either end.** CommonMark strips only spaces and tabs.
+
 - **A panic on any leotui thread restored the terminal while the session ran on.** Only a main-thread panic does now.
+
 - **leotui popped the keyboard enhancement flags twice on a panic**, which could pop the parent shell's entry.
+
 - **leotui's 5 s watchdog could exit while the recovery file was being written.** It now waits for the write. A write that hangs, as on a dead network mount, now keeps the process alive.
+
 - **leogui wrote the session and recent-outline files in place**, so a crash or full disk could leave them truncated. They are written to a temporary file and renamed. Session paths are no longer trimmed.
 
 ## [0.9.0]
@@ -77,14 +133,19 @@ Earlier changes are recorded in the git history and in `docs/dev/tui-design.md`.
 ### Added
 
 - **leotui marks diagnostics in a sign column, not by underlining.** While a language server is attached, the body's first two columns hold a dot in the colour of each line's worst diagnostic, then a blank before the text, as leogui's gutter does. Some terminals draw a straight underline in the text's colour whatever colour is asked for, so the underline is off by default; `diagnostic-underline = true` puts it back, in the theme's `diagnostic.*` colour where the terminal draws one. The status line still names the cursor line's diagnostic. The column is kept while a server is attached, not only while diagnostics exist, so the text does not shift as they come and go.
+
 - **leotui's status bar shows the body's error and warning counts and the language servers' state**, as leogui's does: `E n  W n  LSP` and a dot, lit while a server runs and in the error colour if one failed.
+
 - **`terminal-background = true` keeps the terminal's background in leotui**, which now paints the theme's `ui.background` by default, as Helix does.
 
 ### Changed
 
 - **`Vnode::children` and `Vnode::parents` are private; read them with `children()` and `parents()`.** A link made through the fields could make a cycle, or a child link with no matching parent link, which leolib then cannot defend; links are now made only by `Outline`'s operations. `Outline::link_as_last_child_raw` returns false, linking nothing, where the link would put a node inside itself, and `Outline::paste_after` is no longer public.
+
 - **`Document::insert_node`, `insert_child`, `insert_node_before` and `clone_node` return `Option<Position>`.** None means the position no longer exists, and nothing was inserted. They indexed the parent's children by a stale position, inserting in the wrong place or panicking past the end; a refusal needs a way to say so.
+
 - **leogui's diagnostic and LSP dots are 2 px smaller across, and the LSP dot sits 1 px further from its label.**
+
 - **leotui draws a theme as leogui does.** Both take their panes' colours from one mapping, `leoapp::palette`, moved out of leogui. leotui had its own scope choices: `ui.menu.selected` for the selected row and `ui.text.focus` for borders and the breadcrumb, so sonokai drew its accent green across the outline where leogui drew grey. `@<file>` headlines fell back to the terminal's green, because sonokai names no `ui.text.directory`. A diagnostic replaced the text's colour with a fixed ANSI one. A shared mapping was chosen over patching leotui's call sites so the two cannot drift apart again.
 
 - **`Outline::move_to_nth_child_of` and `Outline::move_after` return `Option<Position>`.** They return None, changing nothing, when the target is inside the moved node's tree; they linked the node under itself. `move_to_nth_child_of` clamps its index to the end, where moving a node to the last place under its own parent panicked.
@@ -94,11 +155,13 @@ Earlier changes are recorded in the git history and in `docs/dev/tui-design.md`.
 - **`SECURITY.md` contradicted the code.** It said `@clean` and `@nosent` could overwrite an unread file, named two fuzz targets of four, and left out the markdown and language-server readers and the MCP server. It now matches.
 
 - **Undoing or redoing a large group was quadratic.** Each recorded step looked up the node to select by walking the whole outline; the selection is now found once per undo. Undoing `unmark_all` over 3,000 marks took 0.70 s and now takes 2 ms.
+
 - **The org, otl, markdown and treepad importers were quadratic in headings**: each line searched a list for its node's body. 20,000 org headings took 2.29 s to import and now take 0.23 s.
 
 - **`Document`'s structural edits acted on whatever node sat at a stale position's index.** A position kept across an edit, as an MCP client or a second view keeps one, made `delete_node` remove the wrong node in release builds and panic past the end in debug ones; the moves, `promote`, `demote`, `cut_node`, `paste_node` and the sorts did the same. Each now returns None or false, changing nothing, when the position no longer exists. So do `insert_node`, `insert_child`, `insert_node_before` and `clone_node`; see Changed.
 
 - **An `@auto` or `@file` file nested deep enough ran out of memory, or would overflow the stack.** An otl file indented 20,000 tabs built a tree 20,000 deep, and walking it took memory quadratic in its depth, since each `Position` holds its whole path. Every read now refuses a tree deeper than `outline::MAX_DEPTH`, 1000 levels counted from the top of the outline: an `@auto` file is left whole in the node's body and a sentinel file's node empty, both reported as `Error::Import` and neither approved for writing. The tree's recursive helpers stay recursive; the cap is what bounds them.
+
 - **A `.leo` file with `<v>` elements nested 100,000 deep overflowed the stack and aborted the process.** The reader now refuses nesting deeper than 1000 levels with `Error::NotALeoFile`. A cap was chosen over making the reader iterative because the tree it builds is also written, copied and dropped by code that recurses per level; Leo's own recursive reader stops near Python's limit of 1000, so no outline Leo can open is refused.
 
 - **An outline's own `@settings` could turn off the check that refuses to write into a directory that does not exist.** With `@bool create-nonexistent-directories = True` in its `@settings` tree, an outline someone else wrote could create directories anywhere its headlines named. Only `myLeoSettings.leo` can now turn it on; an outline that tries gets a note on open, and may still turn it off. Leo honours the setting from any `@settings` tree; this port diverges because the setting removes a guard against the outline's own headlines.
@@ -364,7 +427,6 @@ Tidies up after 0.6.0, whose desktop front end was published as `leoegui` and th
 - **A `/` search that finds nothing says so on Enter.** Escape from a search folds again what its preview unfolded.
 
 - **`:e` keeps the theme, colour depth, text register, last search and message log.** It rebuilt the app and kept only options and histories.
-
 
 ## [0.5.0]
 

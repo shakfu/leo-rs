@@ -12,6 +12,10 @@ impl App {
                 return self.bufdo(rest);
             }
         }
+        let (range, rest) = crate::substitute::parse_range(bare);
+        if let Some(cmd) = rest.strip_prefix('!') {
+            return self.shell_command(range, cmd);
+        }
         match crate::substitute::parse(bare) {
             Some(Ok(sub)) => return self.substitute(sub),
             Some(Err(e)) => {

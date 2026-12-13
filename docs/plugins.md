@@ -3,7 +3,9 @@
 `@qmd` and `@rmd` are in `leo-markdown`, and `@wiki` in `leo-wiki`,
 registered in leotui and leogui by `leo-plugins`, from 0.8.0. The agents
 (`:ask`, `@agent`) are in `leo-agent`, from 0.10.0, registered only with
-`leo-plugins`'s `agent` feature, which is off. `@entangled` is in the
+`leo-plugins`'s `agent` feature, which is off. Rhai scripts (`:script`)
+are in `leo-scripting`, registered only with the `scripting` feature, also off.
+`@entangled` is in the
 unpublished `leo-entangled`, registered only by the unpublished `leo-all`'s
 `leotui-all` and `leogui-all` (`make run PLUGINS=all`). The design is in
 `docs/dev/plugins.md`. Its settings key, `entangled`, applies only when
@@ -226,3 +228,40 @@ edit = claude -p --strict-mcp-config --mcp-config {mcp} --allowedTools mcp__leo
 - A save after the run asks before creating any file an edit named, as an MCP client's save does.
 - An `@agent` run of such an agent asks first every time. The question says how many nodes it may read and edit.
 - Only `agents.toml` grants the access: an outline cannot add `{mcp}`, or the tools the agent may call.
+
+## `:script`
+
+`:script NAME [ARGS]` runs a [Rhai](https://rhai.rs) script against the outline. `:script` alone lists the scripts. It is in `leo-scripting`, registered only with `leo-plugins`'s `rhai` feature, as Rhai adds to the binary: `cargo run -p leotui --features leo-plugins/scripting`.
+
+Bundled scripts, in `crates/leo-scripting/scripts/`:
+
+| Script | What it does |
+|-|-|
+| `number-headlines` | numbers the selected node's children `1. `, `2. `, replacing earlier numbers |
+| `strip-trailing-whitespace` | strips blanks at line ends in the selected node's subtree |
+| `toc [N]` | inserts a `Contents` first child listing the subtree's headlines, to depth N |
+| `word-count` | counts the subtree's nodes, lines and words |
+
+`~/.config/leo-rs/scripts/NAME.rhai` is a script of your own. One with a bundled script's name runs in its place, so a copy of a bundled script is the way to change it.
+
+A script names nodes by gnx, as an MCP client does, and its edits go through the same tools:
+
+| Function | Returns |
+|-|-|
+| `current()` | the selected node's gnx |
+| `node(gnx)` | a map: `gnx`, `headline`, `body`, `path`, `children`, `clones`, and `file` for an `@<file>` node |
+| `headline(gnx)` `body(gnx)` | the text |
+| `children(gnx)` | the children's gnxs |
+| `subtree(gnx)` | the node's and its descendants' gnxs, each once |
+| `search(pattern)` | matches: maps of `gnx`, `headline`, `in`, and `line` and `text` for a body |
+| `set_headline(gnx, text)` `set_body(gnx, text)` | |
+| `insert_node(gnx, place, headline[, body])` | the new node's gnx; `place` is `before`, `after` or `inside` |
+| `delete_node(gnx)` `move_node(gnx, target, place)` `select(gnx)` | |
+| `message(text)` | sets the status line when the script ends |
+
+`ARGS` holds the words after the name. `print` writes to `:messages`.
+
+- A run is one undo step. A script that fails, by an error or `throw`, leaves the outline as it was.
+- A script cannot save, read or write files, run programs, or `import` other scripts.
+- It runs on the UI thread and is stopped after 10,000,000 operations, so a loop that never ends cannot hang the editor.
+- The outline names no scripts: only `:script` typed or chosen runs one.

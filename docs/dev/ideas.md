@@ -2,7 +2,9 @@
 
 A brainstorm of 2026-09-10: features proposed for leotui, and an assessment of each. It is judgement unless a line says it was measured. Nothing here is scheduled.
 
-One constraint was set at the start: no plugins and no scripting.
+One constraint was set at the start: no plugins and no scripting. Both were later lifted: plugins in `plugins.md`, scripting in `scripting.md`.
+
+Built since: `:!cmd` and `:[range]!cmd` (2026-12-13). Not built: the quickfix list.
 
 ## The prior question
 

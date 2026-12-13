@@ -32,6 +32,8 @@ pub fn app_plugins() -> Vec<&'static dyn AppPlugin> {
         &leo_wiki::app::WikiPlugin,
         #[cfg(feature = "agent")]
         &leo_agent::AgentPlugin,
+        #[cfg(feature = "scripting")]
+        &leo_scripting::ScriptingPlugin,
     ];
     plugins.to_vec()
 }

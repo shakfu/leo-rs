@@ -167,6 +167,8 @@ leolib          Leo + leolib::ext
 leo-markdown    scanner and writer + @qmd, @rmd       -> leolib
 leo-entangled   @entangled (+ AppPlugin, feature)     -> leolib, leo-markdown
 leo-wiki        @wiki, a TreeKind (+ AppPlugin, feature) -> leolib
+leo-agent       :ask, @agent; AppPlugin only          -> leolib, leoapp, leomcp
+leo-scripting   :script, Rhai; AppPlugin only         -> leolib, leoapp
 leoapp          AppPlugin; no plugin crates
 leotui, leogui  depend on the plugin crates they offer, and register them
 ```

@@ -1,0 +1,21 @@
+[package]
+name = "leo-scripting"
+description = "Rhai scripts for leo-rs: `:script NAME` runs a bundled or user script against the outline, as one undo step."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+readme = "README.md"
+keywords = ["leo", "outliner", "rhai", "scripting"]
+categories = ["text-editors"]
+
+[dependencies]
+leolib.workspace = true
+leoapp.workspace = true
+serde_json = "1"
+# `serde` turns the MCP tools' JSON replies into Rhai maps.
+rhai = { version = "1.27", features = ["serde"] }
+
+[dev-dependencies]
+tempfile = "3"

@@ -19,7 +19,7 @@ make install                                   # the same, as leotui and leogui 
 cargo add leolib                               # the library, in your own crate
 ```
 
-The agent plugin (`:ask`, `@agent` nodes) is off by default. Add `--features leo-plugins/agent` to a checkout build to include it. `leotui-all` and `leogui-all` include it, and the unpublished `@entangled` too, to test plugins before they are published.
+The agent plugin (`:ask`, `@agent` nodes) and the Rhai scripts (`:script`) are off by default. Add `--features leo-plugins/agent` or `leo-plugins/scripting` to a checkout build to include them. `leotui-all` and `leogui-all` include both, and the unpublished `@entangled` too, to test plugins before they are published.
 
 `--locked` builds with the `Cargo.lock` shipped in the package. A checkout build uses the workspace's `lto = true`; the crates.io build does not, as cargo drops workspace profiles from a published package.
 
@@ -54,7 +54,7 @@ leotui is modal. The pane decides what a key means -- Leo's own `!tree`/`!body` 
 | `SEARCH` | `/` `?` | `Enter` keeps the match, `Escape` goes back |
 | `HELP` | `F1` | `q` |
 
-`Ctrl-c` in any mode keeps what you typed, closes what is open, and asks to quit if anything is unsaved. In a yes/no prompt it answers no.
+`Ctrl-c` in any mode keeps what you typed, closes what is open, and asks to quit if anything is unsaved; while a `:!` command runs, it stops the command instead. In a yes/no prompt it answers no.
 
 In INSERT and the `:` and `/` lines, `Ctrl-w` deletes the word before the cursor and `Ctrl-u` the text before it. Other Ctrl and Alt chords type nothing. While a headline is edited, a chord the outline binds keeps the headline as typed and acts on the node instead, as in Leo: `Ctrl-r` indents a new node before it has a name, `Ctrl-i` starts the next, and `Ctrl-u` moves the node up. A new outline's `newHeadline` starts selected, so typing replaces it.
 
@@ -214,6 +214,10 @@ Every Leo command name, with Tab completion and Up/Down history, plus the vim sp
 `:messages` lists the status messages shown so far, including every external file a read reported.
 
 `:[range]s/pattern/replacement/[flags]` substitutes in the current node's body, as one undo step. The pattern is a Rust `regex`, with smartcase as in `/`; an empty pattern reuses the last search. The replacement takes `&`, `\1`-`\9` and `\r`. Ranges are `%`, `.`, `$`, `N` and `N,M`; flags are `g`, `i`, `I` and `n`. `:bufdo %s/pattern/replacement/[flags]` does the same in every node's body, as one undo step.
+
+`:!command` runs a shell command (`sh -c`) in the outline's directory and shows what it wrote: one line on the status line, more as `:messages` shows them. `%` is the node's external file, quoted, and `\%` a plain `%`: `:!ruff check %`. The file is the one on disk, so save first. The editor stays usable while the command runs, and `Ctrl-c` stops it and whatever it started. One command runs at a time.
+
+`:[range]!command` filters the range's lines through the command and replaces them with its output, as one undo step: `:%!sort`, `:2,5!fmt`. From VISUAL, `:!command` filters the selected lines. The body is left alone if the command fails, writes more than 1 MiB or text that is not UTF-8, or ends after the body changed.
 
 **Leo's own chords**
 
@@ -390,12 +394,16 @@ A code action or a format that replaces the whole file is applied to just the li
 Plugins are the current way to extend leo-rs, and keep the core minimal and conformant (to the extent possible) with leo-editor. The following plugins are implemented:
 
 - `@entangled` (literate markdown for [entangled](https://github.com/shakfu/entangled-rs))
+
 - `@qmd` and `@rmd` (Quarto and R Markdown with their cells as nodes)
+
 - `@wiki` (markdown pages linked by `[[...]]`, exported to one file)
+
+- scripts: `:script NAME` runs a Rhai script against the outline, as one undo step. Four are bundled; `~/.config/leo-rs/scripts/` holds your own. Off by default; see [Installing](#installing).
+
 - agents: `:ask PROMPT` sends a prompt and outline text to an agent such as `claude -p` and inserts the reply; `@agent PROMPT` nodes run with `:agent-run`. An agent may edit the outline over its own MCP server. Off by default; see [Installing](#installing).
 
 You can read more about plugins in `docs/plugins.md`; and their design in `docs/dev/plugins.md`. See `demo/qmd/`, `demo/rmd/`, `demo/wiki/`, `demo/entangled/` and `demo/agent/` for an example of each of the current plugins. `make agent-demo` opens the agent demo, with offline stand-in agents.
-
 
 ## Using leolib
 
@@ -455,6 +463,7 @@ crates/leo-markdown   @qmd and @rmd, and their markdown scanner and writer.
 crates/leo-entangled  @entangled, and its :entangled-* commands. Unpublished.
 crates/leo-wiki       @wiki: markdown pages linked by [[wikilinks]], exported to one file.
 crates/leo-agent      :ask and @agent nodes: prompts sent to an agent such as claude -p.
+crates/leo-scripting  :script: Rhai scripts run against the outline.
 crates/leo-plugins    registers the plugins in leotui and leogui.
 crates/leotui         the terminal front end: leoapp drawn with ratatui.
 crates/leogui         the desktop front end: leoapp drawn with egui.

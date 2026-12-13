@@ -32,6 +32,7 @@ mod mcp;
 pub use lsp::{diagnostic_line, signature_line, Servers, CODE_ACTIONS};
 pub use mcp::{tools as mcp_tools, Access};
 mod prompt;
+mod shell;
 #[cfg(test)]
 mod tests;
 
@@ -258,6 +259,8 @@ pub struct App {
     /// The plugins' broken rules as of an undo-history version: an edit
     /// that adds one is undone. See [`App::check_rules`].
     rules_seen: (u64, Vec<String>),
+    /// The `:!` command running, if one is.
+    shell: Option<shell::Job>,
     /// The last body's spans with semantic tokens laid over, by node and by
     /// the spans and tokens they came from.
     #[allow(clippy::type_complexity)]
@@ -575,6 +578,7 @@ impl App {
             semantic_cache: None,
             selection: Vec::new(),
             rules_seen: (0, Vec::new()),
+            shell: None,
             completion_asked: None,
             plugin_data: std::collections::HashMap::new(),
             unread: Default::default(),
@@ -644,7 +648,9 @@ impl App {
         if ctrl(&event, 'g') && self.mode != Mode::Normal {
             event = KeyEvent::new(KeyCode::Esc, KeyModifiers::NONE);
         }
-        if ctrl(&event, 'c') {
+        if ctrl(&event, 'c') && self.stop_shell() {
+            // The key stopped the command; it does not also ask to quit.
+        } else if ctrl(&event, 'c') {
             self.interrupt();
         } else {
             match self.mode {

@@ -1,14 +1,18 @@
 # Scripting and `@button`: options and costs
 
-Status: design record, 2026-10-25. Nothing here is scheduled.
+Status: design record, 2026-10-25. Built, 2026-12-13: option (b), as the `leo-scripting` plugin behind the `leo-plugins` feature `scripting` (user docs in `docs/plugins.md`). Also built: `:!cmd` and `:[range]!cmd` in leoapp. The deferral is reversed. Code-in-outline node kinds, such as leo-cub's `@action` and Leo's `@button`, stay rejected.
 
-The decision stands:
+How the build differs from (b):
 
-- Scripting is deferred (`ideas.md`, `leocub-vs-leotui.md`).
-- Rhai is the chosen path if it is ever wanted.
-- Code-in-outline node kinds, such as leo-cub's `@action`, are rejected.
+- Scripts run as `:script NAME [ARGS]`, not as commands of their own. `Command` holds `&'static str`, and run-time command names (section 3) were not built.
+- 4 scripts are bundled in the binary. A file of the same name in `~/.config/leo-rs/scripts/` overrides one.
+- A script cannot save or start a program. It has no file or process functions.
+- A run is one undo step. A failed run is undone.
+- The binary grew by 3.35 MiB: leotui release, macOS arm64, `lto = true`, 15,749,152 to 19,257,328 bytes.
 
-This note records what each option would cost, for the day the deferral is reviewed. It answers the `TODO.md` item "Scripting and `@button` (needs a design)".
+Answers to section 6: one undo step per run; no save and no external programs; a long script still blocks the UI until `set_max_operations` (10,000,000) aborts it.
+
+The rest of this note is the record of 2026-10-25. It answers the `TODO.md` item "Scripting and `@button` (needs a design)".
 
 Terms:
 
@@ -58,7 +62,7 @@ Which Leo use cases each covers:
 | Generate nodes from data | yes | no | yes: `insert_node` |
 | Walk the tree and report | yes | `clone-find-all` for matches | yes: `outline`, `search` (500 nodes per call) |
 | A new file format | yes: `FileKind` | no | no |
-| Run an external tool | yes: `:entangled-tangle` spawns one | no; `:!cmd` is ranked in `ideas.md`, not built | the program is the tool |
+| Run an external tool | yes: `:entangled-tangle` spawns one | no in 2026-10; `:!cmd` built 2026-12-13 | the program is the tool |
 | Bind user code to a name or key | only for the plugin author | no user-defined commands | no; started outside leo-rs |
 | `@test` | no | no | no |
 

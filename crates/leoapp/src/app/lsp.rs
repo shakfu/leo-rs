@@ -60,6 +60,7 @@ impl App {
         // A whole colouring made on a thread, ready to draw.
         let recolour = self.colouring.poll();
         let mut called = self.poll_mcp();
+        called |= self.poll_shell();
         for plugin in crate::plugins::all() {
             called |= plugin.poll(self);
         }
@@ -123,7 +124,7 @@ impl App {
         let plugins = crate::plugins::all()
             .iter()
             .filter_map(|p| p.poll_after(self));
-        [sync, self.colouring.due_in()]
+        [sync, self.colouring.due_in(), self.shell_poll_after()]
             .into_iter()
             .flatten()
             .chain(plugins)

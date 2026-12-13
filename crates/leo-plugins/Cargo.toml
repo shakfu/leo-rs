@@ -19,6 +19,8 @@ wiki = ["dep:leo-wiki"]
 # `:ask`: off by default, as a run costs money and sends outline text off
 # the machine.
 agent = ["dep:leo-agent"]
+# `:script`: off by default, as Rhai adds about 4 MB to the binary.
+scripting = ["dep:leo-scripting"]
 
 [dependencies]
 leolib.workspace = true
@@ -26,6 +28,7 @@ leoapp.workspace = true
 leo-markdown = { workspace = true, optional = true }
 leo-wiki = { workspace = true, optional = true, features = ["leoapp"] }
 leo-agent = { workspace = true, optional = true }
+leo-scripting = { workspace = true, optional = true }
 
 [dev-dependencies]
 tempfile = "3"

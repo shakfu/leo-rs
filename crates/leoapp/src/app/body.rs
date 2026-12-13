@@ -90,7 +90,7 @@ impl App {
 
     /// Refuse, with why, to change a node its kind keeps read-only, as
     /// `@entangled` keeps an `include=` fence node. True if refused.
-    fn refuse_read_only(&mut self) -> bool {
+    pub(super) fn refuse_read_only(&mut self) -> bool {
         let o = self.outline();
         let why =
             leolib::ext::kind_at(o, &self.current).and_then(|k| k.read_only(o, &self.current));

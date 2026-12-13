@@ -1,5 +1,5 @@
 //! leotui and leogui with every plugin: `leo-plugins`'s, with its `agent`
-//! feature, and `@entangled`, which `leo-plugins` cannot name until it is
+//! and `scripting` features, and `@entangled`, which `leo-plugins` cannot name until it is
 //! published. Not published itself.
 
 /// Register every plugin. False if leoapp had already chosen its plugins.
